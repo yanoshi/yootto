@@ -6,7 +6,7 @@ yoottoは「ヨーッと」って感じでサクッとYouTube Musicにアップ�
 
 ## 環境
 
-- Python 3.6以上
+- Python 3.10以上
 
 またこのアプリケーションはYouTube Musicの非公式APIである[ytmusicapi](https://github.com/sigma67/ytmusicapi)を利用しています。
 なのでYouTube Music側の仕様変更で突然動かなくなっちゃうかもです。
@@ -19,11 +19,11 @@ yoottoは「ヨーッと」って感じでサクッとYouTube Musicにアップ�
 一応WindowsもmacOSもLinuxもサポートしているとは思います。
 
 - オーディオファイルのアップロードに対応
-  - 対応フォーマット(これはYouTube Musicの仕様に基づきます): `.flac`, `.m4a`, `.mp3`, `.oga`, `.wma`
+  - 対応フォーマット(これはYouTube Musicの仕様に基づきます): `.flac`, `.m4a`, `.mp3`, `.ogg`, `.wma`
   - 自動で「そのタイミングでアップロードしたファイルをまとめたプレイリスト」的なのを作成
 - プレイリストファイルのアップロードに対応
-  - 現状 `.m3u`, `.m3u8` にしか対応していません
-  - プレイリストに記載されている曲は全て事前にアップロード済みである必要があります
+  - 現状 `.m3u`, `.m3u8` に対応しています
+  - ローカルファイルのメタ情報をもとにYouTube Musicを検索し、楽曲情報と突き合わせてプレイリストを作成します（事前のキャッシュ作成は不要です）
 - プレイリストのダウンロードに対応
   - YouTube Music上のプレイリストとローカルのファイルを突き合わせてm3u8ファイルを作ります
   - 現状「アーティスト名」「アルバム名」「タイトル名」が完全一致しないと同一曲と判定されません
@@ -37,25 +37,25 @@ yoottoは「ヨーッと」って感じでサクッとYouTube Musicにアップ�
 **Posix環境の場合:**
 
 ```
-pip install https://github.com/yanoshi/yootto/releases/download/v0.1.8/yootto-0.1.8.tar.gz
+pip install https://github.com/yanoshi/yootto/releases/download/v0.2.0/yootto-0.2.0.tar.gz
 ```
 
 **Windowsの場合:**
 
 ```
-python -m pip install https://github.com/yanoshi/yootto/releases/download/v0.1.8/yootto-0.1.8.tar.gz
+python -m pip install https://github.com/yanoshi/yootto/releases/download/v0.2.0/yootto-0.2.0.tar.gz
 ```
 
 ### 認証設定:
 
-初回のみ認証設定が必要です。(割とややこしい)
+初回のみブラウザ認証の設定が必要です。(割とややこしいですが、アップロード機能にはブラウザ認証が必要です)
 
 リクエストヘッダーの得方については下記ドキュメントを見てください。
 
-https://ytmusicapi.readthedocs.io/en/latest/setup.html#copy-authentication-headers
+https://ytmusicapi.readthedocs.io/en/stable/setup/browser.html
 
 
-**対話形式で登録:** 下記コマンド実行した後に、Firefoxで得られたリクエストヘッダーのコピーを貼り付けてください。
+**対話形式で登録:** 下記コマンド実行した後に、ブラウザで得られたリクエストヘッダーのコピーを貼り付けてください。
 
 ```
 yootto auth
@@ -74,29 +74,10 @@ content-type: application/json
 cookie: xxx=xxxxxx;
 origin: https://music.youtube.com
 referer: https://music.youtube.com
-sec-ch-ua: "Google Chrome";v="87", " Not;A Brand";v="99", "Chromium";v="87"
-sec-ch-ua-mobile: ?0
-sec-fetch-dest: empty
-sec-fetch-mode: cors
-sec-fetch-site: same-origin
-user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/87.0.4280.88 Safari/537.36
-x-client-data: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-Decoded:
-message ClientVariations {
-  ///
-}
+user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36
 x-goog-authuser: 0
 x-goog-visitor-id: xxxxxxxxxxxxxxxxxxxxxxx
 x-origin: https://music.youtube.com
-x-youtube-ad-signals: 
-x-youtube-client-name: 67
-x-youtube-client-version: 0.1
-x-youtube-device: cbr=Chrome&cbrver=87.0.4280.88&ceng=WebKit&cengver=537.36&cos=Windows&cosver=10.0&cplatform=DESKTOP
-x-youtube-identity-token: xxxxxxxxxxxxxxxxxxx
-x-youtube-page-cl: 350017246
-x-youtube-page-label: youtube.music.web.client_20210104_00_RC01
-x-youtube-time-zone: Asia/Tokyo
-x-youtube-utc-offset: 540
 EOS
 `
 ```
@@ -105,32 +86,16 @@ EOS
 
 設定ファイルは `~/.yootto/config.json` に自動で生成されます。
 
-例: 
+例:
 
 ```json
 {
   "auth_file_path": "./headers_auth.json",
-  "online_catalog_cache_file_path": "./cache.json",
   "auto_create_playlist_format": "Upload List (%Y/%m/%d %H:%M:%S)"
 }
 ```
 
 もし任意の場所に保存された設定ファイルを利用したい場合は `--conf=XXX` オプションを付けてコマンドを実行すると幸せになれます。
-
-### 曲のキャッシュデータを作成:
-
-yoottoではプレイリストの作成機能等があります。
-そういった曲の管理機能を使う際、yoottoでアップロードしていないファイルも対象にしたい場合は、事前に曲データのキャッシュを作成する必要があります。
-
-キャッシュは下記コマンドにて作成可能です。
-
-```
-yootto caching
-```
-
-注意: この処理には時間がかかります。また、YouTube Musicのご機嫌が悪い時は、なぜかうんともすんとも言わなくなる場合があります。そういった場合は処理を中止してもう一度実行してください。
-
-
 
 
 ## 使い方
@@ -163,23 +128,30 @@ yootto upload music --path="/music/folder/path/"
 ### プレイリストのアップロード
 
 こんな感じでプレイリストファイルとプレイリスト名を指定しましょう。
+各曲のメタ情報（タイトル・アーティスト・アルバム・再生時間等）をもとにYouTube Musicを検索し、該当する楽曲でプレイリストを作成します。
 
 ```
 yootto upload playlist --path="playlist.m3u8" --title="プレイリスト名"
 ```
 
-**もしほかのツールとかでオーディオファイルをアップしてしまったら:**
+**検索対象を切り替える場合 (`--scope`):**
 
-`yootto` はローカルにアップロード済みオーディオに関する情報をキャッシュしています。
+デフォルトではアップロード済み楽曲のみ (`uploads`) を検索します。必要に応じて `--scope` オプションで検索対象を切り替えられます。
 
-他のツールでアップロードしたコンテンツがあった場合、それらの情報が最新になってないため、プレイリストが正常に作成できない可能性があります。
+- `uploads` (デフォルト): アップロード済み楽曲のみ検索
+- `library`: ライブラリ内の楽曲を検索
+- `catalog`: YouTube Music の一般カタログを検索
 
-その場合は `--enable_reload_online_cache` オプションを付けて実行してください。キャッシュが自動更新されます。
+```
+yootto upload playlist --path="playlist.m3u8" --title="プレイリスト名" --scope="catalog"
+```
+
+1曲あたりの検索候補数は `--search_limit=20` で変更できます。
 
 **文字コードを設定したい場合:**
 
 初期設定では `utf-8` でプレイリストファイルを読み込もうとします。
-それ以外の文字コードで保存されたファイルは `--encoding=XXX` オプションを指定して読み込んでください. (ex: `--encoding="utf-16-le"`)
+それ以外の文字コードで保存されたファイルは `--encoding=XXX` オプションを指定して読み込んでください。(ex: `--encoding="utf-16-le"`)
 
 
 ### プレイリストのダウンロード
@@ -193,7 +165,7 @@ yootto download playlist --url="https://music.youtube.com/playlist?list=xxxxxxxx
 **文字コードを設定したい場合:**
 
 初期設定では `utf-8` でプレイリストファイルを書き込もうとします。
-それ以外の文字コードで保存したい場合は `--encoding=XXX` オプションを指定して読み込んでください. (ex: `--encoding="utf-16-le"`)
+それ以外の文字コードで保存したい場合は `--encoding=XXX` オプションを指定して書き込んでください。(ex: `--encoding="utf-16-le"`)
 
 
 ## License

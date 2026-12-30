@@ -1,4 +1,5 @@
-ytmusicapi==0.25.0
-fire==0.3.1
-tinytag==1.5.0
-tqdm==4.55.2
+ytmusicapi>=1.12.5,<2.0.0
+fire>=0.7.1
+tinytag>=2.3.4,<3.0.0
+tqdm>=4.70.2
+requests>=2.32.0

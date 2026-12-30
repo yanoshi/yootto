@@ -1,0 +1,101 @@
+name: YouTube Music Compatibility Check
+
+on:
+  schedule:
+    # Every Monday at 00:00 UTC (09:00 JST)
+    - cron: "0 0 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  live-check:
+    name: Live YouTube Music & Latest Library Check
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install latest dependencies
+        id: deps
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --upgrade ytmusicapi fire tinytag tqdm requests pytest
+          python -m pip install --no-deps .
+          {
+            echo "versions<<EOF"
+            python -m pip list --format=columns | grep -E "^(ytmusicapi|fire|tinytag|tqdm|requests|yootto)\b"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Show installed versions
+        run: |
+          echo "${{ steps.deps.outputs.versions }}"
+
+      - name: Run unit tests against latest libraries
+        run: pytest -v
+
+      - name: Run live YouTube Music smoke tests
+        run: pytest -m live -v
+
+      - name: Create or update issue on failure
+        if: failure()
+        uses: actions/github-script@v7
+        env:
+          INSTALLED_VERSIONS: ${{ steps.deps.outputs.versions }}
+        with:
+          script: |
+            const title = "[Alert] YouTube Music / ytmusicapi compatibility check failed";
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const versions = process.env.INSTALLED_VERSIONS || "(unavailable)";
+
+            const body = [
+              "Scheduled / manual YouTube Music compatibility check failed.",
+              "",
+              `- **Workflow run**: ${runUrl}`,
+              `- **Trigger**: \`${context.eventName}\``,
+              `- **Commit**: \`${context.sha}\``,
+              "",
+              "### Installed package versions",
+              "```",
+              versions.trim(),
+              "```",
+              "",
+              "### Local reproduction",
+              "```bash",
+              "pytest -v",
+              "pytest -m live -v",
+              "```",
+            ].join("\n");
+
+            const { data: issues } = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: "open",
+              per_page: 50,
+            });
+
+            const existing = issues.find((issue) => !issue.pull_request && issue.title === title);
+            if (existing) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: existing.number,
+                body,
+              });
+            } else {
+              await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title,
+                body,
+              });
+            }
